@@ -21,12 +21,22 @@ function getKstTimestamp() {
 }
 
 function getNextUpdateKst() {
-  // 현재 KST 시간 기준으로 다음 07:00 KST 계산
+  // 다음 일요일 19:13 KST 계산 (주 1회 실행, cron-job.org 트리거 시각과 일치)
   const kstNow = toKst(new Date());
   const k = fmtKst(kstNow);
   const kstHour = parseInt(k.h);
-  // 오늘 19:13이 아직 안 지났으면 오늘, 지났으면 내일
-  const daysToAdd = kstHour < 19 ? 0 : 1;
+  const kstMinute = parseInt(k.min);
+  const dow = kstNow.getUTCDay(); // 0=일요일 ... 6=토요일
+
+  let daysToAdd;
+  if (dow === 0) {
+    // 오늘이 일요일이면 19:13 이전은 오늘, 이후는 다음 주 일요일
+    const before1913 = kstHour < 19 || (kstHour === 19 && kstMinute < 13);
+    daysToAdd = before1913 ? 0 : 7;
+  } else {
+    daysToAdd = 7 - dow;
+  }
+
   const next = new Date(kstNow.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
   const n = fmtKst(next);
   return `${n.y}-${n.m}-${n.d} 19:13 KST`;

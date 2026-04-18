@@ -3,7 +3,7 @@ import { writeFileSync } from 'fs';
 import { TIER1_DOMAINS } from './config.mjs';
 
 /**
- * BigQuery로 GDELT GKG 파티션 테이블에서 72시간치 지정학 뉴스 조회
+ * BigQuery로 GDELT GKG 파티션 테이블에서 7일(168시간)치 지정학 뉴스 조회
  * - PAGE_TITLE 추출로 기사 제목 확보
  * - V2Locations에서 국가 코드 추출
  * - rate limit 없음, SQL 한 번으로 전체 수집
@@ -20,7 +20,7 @@ SELECT
   REGEXP_EXTRACT(Extras, r'<PAGE_TITLE>(.*?)</PAGE_TITLE>') AS title
 FROM \`gdelt-bq.gdeltv2.gkg_partitioned\`
 WHERE
-  _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 72 HOUR)
+  _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 168 HOUR)
   AND (
     V2Themes LIKE '%MILITARY%'
     OR V2Themes LIKE '%ECON_TRADE%'
@@ -34,7 +34,7 @@ WHERE
   AND TranslationInfo IS NULL
   AND Extras IS NOT NULL
 ORDER BY DATE DESC
-LIMIT 1500
+LIMIT 3500
 `;
 
 /**
