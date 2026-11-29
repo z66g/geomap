@@ -13,3 +13,4 @@ connections.js
 news.js
 news_fallback.js
 rel_constants.js
+.DS_Store
