@@ -3231,8 +3231,18 @@ if(location.hostname!=="localhost"){
   console.log=()=>{};console.warn=()=>{};console.info=()=>{};console.debug=()=>{};
 }
 
-// 5. iframe 임베드 차단
-if(window.top!==window.self){window.top.location=window.self.location;}
+// 5. iframe 임베드 차단 — 실제 차단은 서버 헤더(vercel.json CSP frame-ancestors)가 맡는다: MacroMonitor만 허용, 그 외 사이트는 브라우저가 거부.
+//    여기서 바깥 화면을 강제로 이동시키면 MacroMonitor 앱 안 GEOMAP 패널이 깨진다
+//    (아이폰 홈 화면 앱: 인앱 브라우저가 겹쳐 뜨고, 이동 시작으로 데이터 요청이 끊겨 '오프라인'으로 보임).
+//    그래서 MacroMonitor 안일 때는 그대로 두고, 그 밖의 경우(헤더를 우회한 경우 대비)만 이동시킨다.
+(function(){
+  if(window.top===window.self)return;
+  var ALLOWED="https://macromonitor.zbbg.kr";
+  var anc=location.ancestorOrigins&&location.ancestorOrigins.length?location.ancestorOrigins[0]:"";
+  var ref=document.referrer?document.referrer.replace(/^(https?:\/\/[^\/]+).*$/,"$1"):"";
+  if(anc===ALLOWED||(!anc&&ref===ALLOWED))return;
+  try{window.top.location=window.self.location;}catch(e){}
+})();
 </script>
 </body>
 </html>
