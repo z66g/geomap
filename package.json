@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "collect": "node scripts/collect.mjs",
-    "prepare": "node scripts/prepare-prompts.mjs",
+    "prompts": "node scripts/prepare-prompts.mjs",
     "apply": "node scripts/apply-llm.mjs",
     "notify": "node scripts/notify.mjs",
     "infographic": "node scripts/render-infographic.mjs",
