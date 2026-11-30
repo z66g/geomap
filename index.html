@@ -59,6 +59,18 @@ html.light .mobile-overlay.show{background:rgba(0,0,0,0.3);}
 #brand-bar{height:58px;min-height:58px;background:var(--surface);border-bottom:1px solid var(--border2);display:flex;align-items:center;padding:0 14px;gap:10px;z-index:20;flex-shrink:0;position:relative;backdrop-filter:blur(6px);transition:background .3s;}
 #brand-logo{font-size:30px;font-weight:900;letter-spacing:.14em;color:var(--blue);white-space:nowrap;text-shadow:0 0 12px rgba(255,255,255,0.3);}
 #brand-bar{justify-content:center;}
+/* MacroMonitor 링크 — 그쪽 로고처럼 M 두 개만 앰버 */
+#mm-link{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:5px;padding:5px 10px;min-height:30px;
+  border:1px solid var(--border2);border-radius:999px;background:transparent;color:var(--muted);text-decoration:none;font-size:11px;
+  transition:border-color .2s,background .2s,color .2s;}
+#mm-link:hover,#mm-link:focus-visible{border-color:#F0B429;background:rgba(240,180,41,.08);outline:none;}
+#mm-link .mm-txt{font-weight:800;letter-spacing:.1em;color:var(--text);}
+#mm-link .mm-txt b{color:#F0B429;font-weight:800;}
+#mm-link .mm-arr{font-size:10px;color:#F0B429;}
+#mm-link .mm-mono{display:none;width:18px;height:18px;border-radius:50%;border:1px solid #F0B429;background:rgba(240,180,41,.12);
+  color:#F0B429;font-size:11px;font-weight:900;line-height:16px;text-align:center;}
+html.light #mm-link .mm-txt b,html.light #mm-link .mm-arr{color:#B7791F;}
+html.in-frame #mm-link{display:none;}
 .live-pip{display:flex;align-items:center;gap:6px;margin-left:6px;padding:4px 10px;border:1px solid rgba(34,238,102,.35);border-radius:999px;background:rgba(34,238,102,.08);}
 .live-dot{width:6px;height:6px;border-radius:50%;background:#22ee66;box-shadow:0 0 7px #22ee66;animation:pdot 2s infinite;}
 @keyframes pdot{0%,100%{opacity:1;}50%{opacity:.3;}}
@@ -258,6 +270,9 @@ html.light .f-btn[data-layer],html.light .f-btn[data-supply],html.light .f-btn[d
   body{flex-direction:column;}
   #brand-bar{padding:0 10px;height:48px;min-height:48px;}
   #brand-logo{font-size:22px;}
+  #mm-link{left:10px;padding:4px 7px;min-width:30px;justify-content:center;gap:2px;}
+  #mm-link .mm-txt,#mm-link .mm-arr{display:none;}
+  #mm-link .mm-mono{display:inline-block;}
   .live-pip{padding:3px 8px;margin-left:4px;}
   .live-txt{font-size:10px;}
 
@@ -398,6 +413,7 @@ html.light .wk-t{color:#0a8a4a;}
 }
 #hint{position:absolute;top:11px;left:50%;transform:translateX(-50%);font-size:9.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:3px 10px;pointer-events:none;z-index:4;backdrop-filter:blur(6px);}
 </style>
+<script>try{if(window.self!==window.top)document.documentElement.classList.add('in-frame')}catch(e){document.documentElement.classList.add('in-frame')}</script>
 </head>
 <body>
 
@@ -406,6 +422,11 @@ html.light .wk-t{color:#0a8a4a;}
 
 <!-- BRAND BAR -->
 <div id="brand-bar">
+  <!-- 자매 사이트 MacroMonitor — 왼쪽(오른쪽 테마 버튼과 대칭). MacroMonitor 앱 안(iframe)에서는 그쪽 '‹ MacroMonitor'가 있으므로 숨김 -->
+  <a id="mm-link" href="https://macromonitor.zbbg.kr" target="_blank" rel="noopener"
+     title="MacroMonitor — 거시경제·유동성 모니터 (새 탭)" aria-label="MacroMonitor 거시경제 모니터 열기 (새 탭)">
+    <span class="mm-mono" aria-hidden="true">M</span><span class="mm-txt"><b>M</b>ACRO<b>M</b>ONITOR</span><span class="mm-arr" aria-hidden="true">↗</span>
+  </a>
   <span id="brand-logo"><span style="color:#00e676;font-weight:900;">G</span>EO<span style="color:#00e676;font-weight:900;">M</span>AP</span>
   <div class="live-pip" title="매주 일요일 업데이트"><div class="live-dot"></div><span class="live-txt" id="live-txt">WEEKLY</span></div>
   <button id="theme-toggle" title="다크/라이트 전환" style="position:absolute;right:14px;background:none;border:none;width:28px;height:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .2s;padding:0;"></button>
