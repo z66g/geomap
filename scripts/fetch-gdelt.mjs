@@ -140,6 +140,33 @@ function tagArticle(row) {
   };
 }
 
+/**
+ * 제목 품질 필터 — 목록·색인 페이지(제목 없음, "[domain]", 사이트명만)는 테마가 많아 점수가 높게 나오므로 제외
+ */
+function isUsefulTitle(a) {
+  const t = (a.title || '').trim();
+  if (!t || t.startsWith('[')) return false;
+  const words = t.split(/\s+/).filter(Boolean);
+  if (words.length < 5 || t.length < 25) return false;
+  const src = (a.source || '').toLowerCase().replace(/^www\./, '');
+  if (src && t.toLowerCase().replace(/\s+/g, '').includes(src.replace(/\..*$/, '')) && words.length < 7) return false;
+  if (/^(subscribe|arrest reports|pacnews|top \d+ mcqs|class action|securities lawsuit)/i.test(t)) return false;
+  return true;
+}
+
+/**
+ * 같은 매체·같은 날 최대 n건 (한 매체가 상위를 독점하지 않도록)
+ */
+function capPerSource(articles, n) {
+  const cnt = new Map();
+  return articles.filter(a => {
+    const k = `${a.source}|${a.date}`;
+    const c = (cnt.get(k) || 0) + 1;
+    cnt.set(k, c);
+    return c <= n;
+  });
+}
+
 function deduplicateArticles(articles) {
   const seen = new Set();
   return articles.filter(a => {
@@ -217,8 +244,8 @@ export async function fetchGdelt() {
   const [rows] = await bigquery.query({ query: QUERY, location: 'US' });
   console.log(`[GDELT/BigQuery] Raw rows: ${rows.length}`);
 
-  const tagged = rows.map(tagArticle);
-  const unique = deduplicateArticles(tagged);
+  const tagged = rows.map(tagArticle).filter(isUsefulTitle);
+  const unique = capPerSource(deduplicateArticles(tagged), 3);
 
   // 점수 = 관련도(테마·추적국가) + T1 가산 2 → 동점이면 톤(부정적 우선)
   //  (이전: T1 무조건 우선 → 연예·생활 기사도 T1이면 상단에 올라오던 문제)
