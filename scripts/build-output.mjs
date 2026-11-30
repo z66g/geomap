@@ -223,15 +223,16 @@ export function buildOutput(newsItems, countryUpdates, connectionUpdates = {}) {
     const prev = loadPrevious('country-updates.json');
     prevSnapshot = prev;
     const mergedUpdates = prev?.updates ? { ...prev.updates } : {};
+    const today = fetchedAtKr.slice(0, 10);
     for (const [id, data] of Object.entries(validUpdates)) {
-      mergedUpdates[id] = data;
+      mergedUpdates[id] = { ...data, updatedAt: today };
     }
 
     // connections 업데이트 병합
     const prevConnections = prev?.connections || {};
     const mergedConnections = { ...prevConnections };
     for (const [key, data] of Object.entries(validateConnectionUpdates(connectionUpdates))) {
-      mergedConnections[key] = data;
+      mergedConnections[key] = { ...data, updatedAt: today };
     }
 
     countryOutput = {

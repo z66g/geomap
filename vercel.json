@@ -1,7 +1,8 @@
 {
   "rewrites": [
     { "source": "/api/news", "destination": "/data/news.json" },
-    { "source": "/api/country-updates", "destination": "/data/country-updates.json" }
+    { "source": "/api/country-updates", "destination": "/data/country-updates.json" },
+    { "source": "/api/risk-history", "destination": "/data/risk-history.json" }
   ],
   "headers": [
     {
