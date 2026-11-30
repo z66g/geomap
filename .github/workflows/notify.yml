@@ -1,0 +1,40 @@
+name: Telegram Weekly Infographic
+
+# Claude 예약 작업이 data/news.json 을 main에 푸시하면 인포그래픽을 만들어 텔레그램으로 전송
+# (GITHUB_TOKEN으로 한 푸시는 워크플로를 트리거하지 않으므로 api 모드와 중복 전송 없음)
+on:
+  push:
+    branches: [main]
+    paths: ['data/news.json']
+  workflow_dispatch:
+
+concurrency:
+  group: geomap-notify
+  cancel-in-progress: true
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Install fonts + Chromium
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji
+          npx playwright install --with-deps chromium
+      - name: Render & send
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/notify.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: infographic
+          path: /tmp/geomap-weekly.png
+          if-no-files-found: ignore

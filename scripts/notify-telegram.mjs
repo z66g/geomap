@@ -55,6 +55,31 @@ ${newsText || '(없음)'}
   }
 }
 
+/**
+ * 인포그래픽 1장 전송 (sendPhoto, caption은 HTML parse_mode, ≤1024자)
+ * 실패 시 텍스트 요약으로 폴백
+ */
+export async function sendInfographic(pngPath, caption) {
+  if (!BOT_TOKEN || !CHAT_ID) {
+    console.log('[TELEGRAM] No token/chat ID — skipping infographic');
+    return false;
+  }
+  const { readFileSync } = await import('fs');
+  const form = new FormData();
+  form.append('chat_id', CHAT_ID);
+  form.append('caption', caption);
+  form.append('parse_mode', 'HTML');
+  form.append('photo', new Blob([readFileSync(pngPath)], { type: 'image/png' }), 'geomap-weekly.png');
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form });
+    if (res.ok) { console.log('[TELEGRAM] Infographic sent'); return true; }
+    console.warn(`[TELEGRAM] sendPhoto failed: ${await res.text()}`);
+  } catch (err) {
+    console.warn(`[TELEGRAM] sendPhoto error: ${err.message}`);
+  }
+  return false;
+}
+
 export async function sendTelegramStart() {
   if (!BOT_TOKEN || !CHAT_ID) return;
   const now = new Date(Date.now() + 9 * 60 * 60 * 1000);

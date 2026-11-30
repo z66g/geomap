@@ -1,7 +1,23 @@
-name: Daily Geopolitical Update
+name: Weekly Geopolitical Update
 
+# cron-job.org가 매주 일요일 19:13 KST에 workflow_dispatch로 트리거 (기본 mode=collect)
+#  - collect: GDELT 수집만 → data/input/gdelt-latest.json 커밋
+#             → 19:41 KST Claude 예약 작업이 분석·게시(docs/WEEKLY_ROUTINE.md)
+#             → 그 푸시가 notify.yml을 트리거해 텔레그램 인포그래픽 전송
+#  - api:     [비상] Anthropic API(Haiku)로 수집·분석·게시·알림을 한 번에 (예약 작업 실패 시 수동 실행)
 on:
-  workflow_dispatch: # 수동 실행 (cron-job.org가 매일 트리거)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'collect (기본) | api (비상: Haiku API로 전체 실행)'
+        required: false
+        default: 'collect'
+        type: choice
+        options: [collect, api]
+
+concurrency:
+  group: geomap-data
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -20,7 +36,22 @@ jobs:
 
       - run: npm ci
 
-      - name: Run pipeline
+      - name: Collect GDELT
+        if: ${{ inputs.mode != 'api' }}
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/collect.mjs
+
+      - name: Install fonts + Chromium (api mode)
+        if: ${{ inputs.mode == 'api' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji
+          npx playwright install --with-deps chromium
+
+      - name: Run full pipeline (api mode)
+        if: ${{ inputs.mode == 'api' }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
@@ -33,7 +64,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/
-          git diff --staged --quiet || git commit -m "chore: geopolitical update $(date -u +%Y-%m-%dT%H:%M)"
+          MSG="chore: gdelt collect $(date -u +%Y-%m-%dT%H:%M)"
+          [ "${{ inputs.mode }}" = "api" ] && MSG="chore: geopolitical update (api) $(date -u +%Y-%m-%dT%H:%M)"
+          git diff --staged --quiet || git commit -m "$MSG"
           git pull --rebase origin main
           git push
 
