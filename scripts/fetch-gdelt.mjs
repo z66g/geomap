@@ -1,6 +1,8 @@
 import { BigQuery } from '@google-cloud/bigquery';
 import { writeFileSync } from 'fs';
-import { TIER1_DOMAINS } from './config.mjs';
+import { TIER1_DOMAINS, COUNTRY_FIPS } from './config.mjs';
+
+const TRACKED_FIPS = new Set(Object.values(COUNTRY_FIPS));
 
 /**
  * BigQuery로 GDELT GKG 파티션 테이블에서 7일(168시간)치 지정학 뉴스 조회
@@ -9,6 +11,9 @@ import { TIER1_DOMAINS } from './config.mjs';
  * - rate limit 없음, SQL 한 번으로 전체 수집
  */
 
+// 7일 전체를 고르게 커버: 하루(UTC)당 최대 PER_DAY건, 하루 안에서는 지정학 테마가 많은 기사 우선
+// (이전: ORDER BY DATE DESC LIMIT 3500 → 최근 1~2일치만 수집되는 문제)
+const PER_DAY = 600;
 const QUERY = `
 SELECT
   DocumentIdentifier AS url,
@@ -28,13 +33,23 @@ WHERE
     OR V2Themes LIKE '%DIPLOMACY%'
     OR V2Themes LIKE '%EPU_POLICY%'
     OR V2Themes LIKE '%ECON_ECONPREVLI%'
-    OR V2Themes LIKE '%CRISISLEX_%'
+    OR V2Themes LIKE '%ARMEDCONFLICT%'
+    OR V2Themes LIKE '%ENV_OIL%'
     OR V2Themes LIKE '%TAX_POLITICAL_VIOLENCE%'
   )
   AND TranslationInfo IS NULL
-  AND Extras IS NOT NULL
+  AND Extras LIKE '%<PAGE_TITLE>%'
+  AND V2Locations IS NOT NULL
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY DIV(DATE, 1000000)
+  ORDER BY
+    (IF(V2Themes LIKE '%MILITARY%', 1, 0) + IF(V2Themes LIKE '%ARMEDCONFLICT%', 1, 0)
+     + IF(V2Themes LIKE '%ECON_TRADE%', 1, 0) + IF(V2Themes LIKE '%TAX_FNCACT_SANCTION%', 1, 0)
+     + IF(V2Themes LIKE '%DIPLOMACY%', 1, 0) + IF(V2Themes LIKE '%ENV_OIL%', 1, 0)
+     + IF(V2Themes LIKE '%ECON_ECONPREVLI%', 1, 0) + IF(V2Themes LIKE '%EPU_POLICY%', 1, 0)) DESC,
+    DATE DESC
+) <= ${PER_DAY}
 ORDER BY DATE DESC
-LIMIT 3500
 `;
 
 /**
@@ -107,8 +122,12 @@ function tagArticle(row) {
   const title = decodeHtmlEntities(row.title) || `[${row.source || domain}]`;
   const countries = extractCountries(row.locations);
 
+  // 관련도: 지정학 테마 수 + 추적 34개국 언급 수
+  const relevance = mainThemes.length + countries.filter(c => TRACKED_FIPS.has(c)).length;
+
   return {
     url: row.url,
+    relevance,
     domain,
     source: row.source || domain,
     date: parseDateInt(row.date_int),
@@ -201,17 +220,26 @@ export async function fetchGdelt() {
   const tagged = rows.map(tagArticle);
   const unique = deduplicateArticles(tagged);
 
-  // Tier 1 상단, 그 안에서 톤(부정적 우선) 정렬
-  unique.sort((a, b) => {
-    if (a.tier !== b.tier) return a.tier - b.tier;
-    return a.tone - b.tone;
-  });
+  // 점수 = 관련도(테마·추적국가) + T1 가산 2 → 동점이면 톤(부정적 우선)
+  //  (이전: T1 무조건 우선 → 연예·생활 기사도 T1이면 상단에 올라오던 문제)
+  const score = a => a.relevance + (a.tier === 1 ? 2 : 0);
+  unique.sort((a, b) => score(b) - score(a) || a.tone - b.tone);
 
   // 제목 유사도 기반 중복 클러스터링 → 토큰 절감
   const clustered = clusterByTitle(unique);
 
+  // 날짜별 고르게: 일자 라운드로빈으로 재배열 (각 일자 내 순서는 위 정렬 유지)
+  const byDay = new Map();
+  for (const a of clustered) { if (!byDay.has(a.date)) byDay.set(a.date, []); byDay.get(a.date).push(a); }
+  const days = [...byDay.keys()].sort().reverse();
+  const balanced = [];
+  for (let i = 0; balanced.length < clustered.length; i++) {
+    for (const d of days) { const x = byDay.get(d)[i]; if (x) balanced.push(x); }
+  }
+  clustered.length = 0; clustered.push(...balanced);
+
   const t1Count = clustered.filter(a => a.tier === 1).length;
-  console.log(`[GDELT/BigQuery] Done: ${unique.length} unique → ${clustered.length} clustered (T1: ${t1Count}, saved ${unique.length - clustered.length} duplicates)`);
+  console.log(`[GDELT/BigQuery] Done: ${unique.length} unique → ${clustered.length} clustered (T1: ${t1Count}), days: ${days.map(d => `${d}:${byDay.get(d).length}`).join(' ')}`);
 
   return clustered;
 }
