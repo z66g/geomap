@@ -1,3 +1,4 @@
+// [비상 모드] Anthropic API(Haiku)로 수집→분석→게시를 한 번에. 평소에는 예약 작업 모드(collect → Claude 예약 작업 → notify)를 쓴다.
 import { fetchGdelt } from './fetch-gdelt.mjs';
 import { generateNews, generateCountryUpdates, generateConnectionUpdates } from './process-llm.mjs';
 import { buildOutput } from './build-output.mjs';
@@ -59,8 +60,16 @@ async function main() {
   console.log(`[PIPELINE] Completed in ${elapsed}s`);
   console.log('='.repeat(50));
 
-  // Step 4: Telegram 알림
-  await sendTelegram(newsItems, countryCount, connCount, elapsed);
+  // Step 4: Telegram 알림 — 인포그래픽 (Actions의 GITHUB_TOKEN 푸시는 notify 워크플로를 트리거하지 않으므로 여기서 직접 전송)
+  try {
+    const { renderInfographic } = await import('./render-infographic.mjs');
+    const { sendInfographic } = await import('./notify-telegram.mjs');
+    const { png, caption } = await renderInfographic('/tmp/geomap-weekly.png');
+    if (!(await sendInfographic(png, caption))) throw new Error('sendPhoto failed');
+  } catch (err) {
+    console.warn(`[PIPELINE] Infographic failed (${err.message}) — text fallback`);
+    await sendTelegram(newsItems, countryCount, connCount, elapsed);
+  }
 }
 
 main().catch(async err => {
