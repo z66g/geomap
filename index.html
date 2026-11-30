@@ -354,11 +354,6 @@ html.light .ln-body{color:#555;}
 .ln-impact{font-size:11.5px;color:#ffd060;margin-top:6px;line-height:1.55;}
 html.light .ln-impact{color:#9A6700;}
 .ln-refresh{display:flex;align-items:center;justify-content:space-between;padding:6px 0 10px;border-bottom:1px solid var(--border2);flex-shrink:0;}
-.ln-refresh-btn{font-size:9px;padding:2px;background:none;border:none;color:var(--muted);cursor:pointer;transition:all .2s;line-height:1;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center;}
-.ln-refresh-btn:hover{color:var(--text);background:var(--border);}
-.ln-refresh-btn:disabled{opacity:.4;cursor:default;}
-.ln-refresh-btn.spinning svg{animation:spin-refresh .8s linear infinite;}
-@keyframes spin-refresh{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .ln-status{font-size:10.5px;color:var(--muted);}
 
 /* ── 리스크 지도 / 국가 점수 / 주간 요약 ── */
@@ -393,6 +388,14 @@ html.light .wk-t{color:#0a8a4a;}
 .wk-f .f-btn.active{opacity:1;border-color:var(--text);color:var(--text);background:rgba(128,128,128,.15);font-weight:700;}
 .f-btn .cnt{font-size:10px;opacity:.7;margin-left:2px;}
 @media(max-width:768px){#wk-sum{margin:8px 12px;}.wk-k b{font-size:19px;}}
+#filter-toggle{display:none;}
+@media(max-width:768px){
+  #filter-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:12px 14px;background:none;border:none;border-bottom:1px solid var(--border);color:var(--text);font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;text-align:left;}
+  #filter-summary{flex:1;font-size:11px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #filter-caret{color:var(--muted);font-size:12px;}
+  #sidebar:not(.filters-open) #filter-section{display:none;}
+  #sidebar.filters-open #filter-section{max-height:55vh;overflow-y:auto;}
+}
 #hint{position:absolute;top:11px;left:50%;transform:translateX(-50%);font-size:9.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:3px 10px;pointer-events:none;z-index:4;backdrop-filter:blur(6px);}
 </style>
 </head>
@@ -417,6 +420,7 @@ html.light .wk-t{color:#0a8a4a;}
 <div id="main-layout">
 <!-- LEFT SIDEBAR — 국가 목록 -->
 <div id="sidebar">
+  <button id="filter-toggle" type="button"><span>필터</span><span id="filter-summary"></span><span id="filter-caret">▸</span></button>
   <div id="filter-section">
     <div class="filter-group">
       <div class="sec-label">지도 색상</div>
@@ -519,7 +523,6 @@ html.light .wk-t{color:#0a8a4a;}
     <span class="ns-title">🗞️ News</span>
     <div class="ln-refresh">
       <span class="ln-status" id="ln-status">최신 뉴스를 불러옵니다...</span>
-      <button class="ln-refresh-btn" id="ln-refresh-btn" onclick="fetchLiveNews()" title="새로고침"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
     </div>
   </div>
   <div id="wk-sum" style="display:none;"></div>
@@ -2021,7 +2024,6 @@ let newsCache=null;
 
 async function fetchLiveNews(){
   const panel=document.getElementById("live-news-panel");
-  const btn=document.getElementById("ln-refresh-btn");
   const status=document.getElementById("ln-status");
 
   // 브라우저 5분 캐시 (서버는 12시간 캐시로 별도 관리)
@@ -2031,9 +2033,7 @@ async function fetchLiveNews(){
     return;
   }
 
-  btn.disabled=true;
-  btn.classList.add("spinning");
-  status.textContent="분석 중...";
+  status.textContent="불러오는 중...";
   panel.innerHTML='<div class="ln-loading"><div class="spin"></div><br>최신 지정학 뉴스 분석 중...</div>';
 
   try{
@@ -2048,20 +2048,16 @@ async function fetchLiveNews(){
     renderWeeklySummary();
 
     // 서버에서 받은 한국시간 기준 업데이트 정보 표시
-    if(data.fetchedAtKr && data.nextUpdateKr){
-      status.textContent=`${data.fetchedAtKr} 기준 · 다음: ${data.nextUpdateKr}`;
-    } else {
-      const d=new Date(newsLastFetched);
-      status.textContent=`${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")} 업데이트`;
+    if(data.fetchedAtKr){
+      const short=t=>t.replace(/^\d{4}-(\d{2})-(\d{2}) (\d{2}:\d{2}).*$/,"$1.$2 $3");
+      status.innerHTML=`<b style="color:var(--text);font-weight:700;">마지막 갱신 ${short(data.fetchedAtKr)} KST</b>${data.nextUpdateKr?` · 다음 ${short(data.nextUpdateKr)}`:""}`;
+      status.title=`마지막 갱신 ${data.fetchedAtKr}${data.nextUpdateKr?` / 다음 예정 ${data.nextUpdateKr}`:""} (매주 일요일)`;
     }
 
   }catch(e){
     console.warn("Live news fetch failed, using fallback:", e.message);
     renderNews(NEWS_FALLBACK);
-    status.textContent="오프라인 데이터 (주 1회 업데이트)";
-  }finally{
-    btn.disabled=false;
-    btn.classList.remove("spinning");
+    status.textContent="서버 연결 실패 — 오프라인 데이터 표시 중";
   }
 }
 
@@ -2276,6 +2272,7 @@ async function fetchCountryUpdates() {
     const lt = document.getElementById("live-txt");
     if (today) lt.textContent = `WEEKLY · ${today.slice(5).replace("-", ".")}`;
     if (weeklyConnKeys.size) setConnScope("weekly");
+    updateFilterSummary();
     updateConnCounts();
     updateMarkers(); applyMapMode(); renderCountryList(); renderWeeklySummary();
     console.log(`[자산제곱] 국가 데이터 업데이트 완료: ${countryUpdatesDate}`);
@@ -3158,6 +3155,23 @@ window.addEventListener("resize",()=>{
   const t=projection.translate(),oy=H?t[1]/H:0.58;
   W=wrap.clientWidth;H=wrap.clientHeight;projection.translate([W/2,H*oy]);render();
 });
+// 모바일 필터 접기: 현재 선택 요약을 한 줄로 표시
+function updateFilterSummary(){
+  const el=document.getElementById("filter-summary");if(!el)return;
+  const on=sel=>[...document.querySelectorAll(sel+".active")].map(b=>b.textContent.replace(/\s*\d+$/,"").replace(/^[^\w가-힣]+/,"").trim());
+  const parts=[`색상 ${on(".f-btn[data-mapmode]")[0]||""}`,`관계선 ${on(".f-btn[data-connscope]")[0]||""}`];
+  const layers=on(".f-btn[data-layer]");if(layers[0]!=="전체")parts.push(layers.join("·"));
+  const sup=on(".f-btn[data-supply]");if(sup.length)parts.push("공급망 "+sup.join("·"));
+  const al=on(".f-btn[data-align]");if(!al.includes("전체"))parts.push(al.join("·"));
+  el.textContent=parts.join(" · ");
+}
+document.getElementById("filter-toggle").addEventListener("click",()=>{
+  const sb=document.getElementById("sidebar");const open=sb.classList.toggle("filters-open");
+  document.getElementById("filter-caret").textContent=open?"▾":"▸";
+});
+document.getElementById("filter-section").addEventListener("click",()=>setTimeout(updateFilterSummary,0));
+updateFilterSummary();
+
 // Esc: 관계 팝업 → 국가 상세 순으로 닫기
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape")return;
@@ -3182,9 +3196,6 @@ themeBtn.addEventListener("click",()=>{
 });
 
 // ── 보안: 콘텐츠 보호 ──
-// 1. 우클릭 차단
-document.addEventListener("contextmenu",e=>e.preventDefault());
-
 // 2. 키보드 단축키 차단 (F12, Ctrl+Shift+I/J/C, Ctrl+U)
 document.addEventListener("keydown",e=>{
   if(e.key==="F12")e.preventDefault();
@@ -3193,11 +3204,6 @@ document.addEventListener("keydown",e=>{
   if(e.metaKey&&e.altKey&&["I","i","J","j","C","c"].includes(e.key))e.preventDefault(); // Mac
   if(e.metaKey&&["u","U","s","S"].includes(e.key))e.preventDefault(); // Mac
 });
-
-// 3. 텍스트 선택/복사/드래그 차단
-document.addEventListener("selectstart",e=>e.preventDefault());
-document.addEventListener("copy",e=>e.preventDefault());
-document.addEventListener("dragstart",e=>e.preventDefault());
 
 // 4. 콘솔 로그 제거 (프로덕션)
 if(location.hostname!=="localhost"){
